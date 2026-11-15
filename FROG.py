@@ -130,8 +130,9 @@ The goal within this function is to do the conversion from intensity to the elec
         I_meas = intensity_2d.to_numpy() if hasattr(intensity_2d, 'to_numpy') else intensity_2d
         N_f, N_t = I_meas.shape  # N_f = 2048, N_t = 133
         
-        # 1: Making sure E_t and N_f are the same length
-        E_t = np.exp(-0.5 * (np.linspace(-3, 3, N_f))**2) * np.exp(1j * np.random.uniform(0, 2*np.pi, N_f))
+        # Making sure E_t and N_f are the same length
+        E_t = np.exp(-0.5 * (np.linspace(-2, 2, N_f))**2) * np.exp(1j * np.random.uniform(0, 2*np.pi, N_f))
+        # Going to change this to test the accuracy of E_t = (A(t)**2)*((1+np.cos(2*freq*t))/2), where A(t) = slow pulse envelope, such as a gaussian. Within the equation above typically within the cos() we'd have (2*freq*t + 2*phi_cep) where phi_cep, is the carrier envelope phase but since our pulses are within the many fs regime, the cep averages out to zero, so we disregarded the cep term.
         
         FROG_mag = np.sqrt(np.maximum(I_meas, 0))
         rms_errors = []
@@ -143,16 +144,16 @@ The goal within this function is to do the conversion from intensity to the elec
         for iteration in range(max_iterations):
             E_sig_t = np.zeros((N_f, N_t), dtype=complex)
             
-            # 1. Construct 2D Signal Field using the mapped delays
+            # Construct 2D Signal Field using the mapped delays
             for j in range(N_t):
                 shift_amount = delay_indices[j]
                 E_shifted = np.roll(E_t, shift_amount) 
                 E_sig_t[:, j] = E_t * E_shifted
             
-            # 2. Convert to Frequency Domain along the rows (axis 0)
+            # Convert to Frequency Domain along the rows (axis 0)
             E_sig_f = np.fft.fftshift(np.fft.fft(np.fft.ifftshift(E_sig_t, axes=0), axis=0), axes=0)
             
-            # 3. Calculating error to setup the breaking of the function if the error condition is met (threshold_RMS)
+            # Calculating error to setup the breaking of the function if the error condition is met (threshold_RMS)
             I_calc = np.abs(E_sig_f)**2
             I_calc_norm = I_calc / (np.max(I_calc) + 1e-12)
             I_meas_norm = I_meas / (np.max(I_meas) + 1e-12)
@@ -160,17 +161,19 @@ The goal within this function is to do the conversion from intensity to the elec
             rms_errors.append(rms_error)
             
             if rms_error < threshold_RMS:
-                print(f"Converged at iteration {iteration} with RMS: {rms_error:.4f}")
+                iteration = iteration
+                rms_error = rms_error
+                #print(f"Converged at iteration {iteration} with RMS: {rms_error:.4f}")
                 break
                 
-            # 4. Updating the field
+            # Updating the field
             calculated_phase = np.angle(E_sig_f)
             E_sig_f_updated = FROG_mag * np.exp(1j * calculated_phase)
             
-            # 5. Going back to the time domain
+            # Going back to the time domain
             E_sig_t_updated = np.fft.fftshift(np.fft.ifft(np.fft.ifftshift(E_sig_f_updated, axes=0), axis=0), axes=0)
             
-            # 6. Grabbing the 1D E(t) field 
+            # Grabbing the 1D E(t) field 
             # Updating the field
             #E_t_new = E_sig_t_updated[:, N_t // 2] 
             #E_t = E_t_new / (np.max(np.abs(E_t_new)) + 1e-12)
@@ -183,13 +186,14 @@ The goal within this function is to do the conversion from intensity to the elec
             # Normalization
             E_t = E_t_new / (np.max(np.abs(E_t_new)) + 1e-12)
 
-            #7. Extracting relative (temporal) and spectral phase
+            # Extracting relative (temporal) and spectral phase
 
             temporal_phase = np.unwrap(np.angle(E_t))
 
             #E_f = np.fft(E_t)
             E_f = np.fft.fftshift(np.fft.fft(np.fft.ifftshift(E_t)))
             spectral_phase = np.unwrap(np.angle(E_f))
+
             
             
         return E_t, rms_errors, I_calc, temporal_phase, spectral_phase
@@ -206,6 +210,9 @@ The goal within this function is to do the conversion from intensity to the elec
 
         half_max = np.where(I_norm >= 1/2)[0]
 
+        #Original:
+        # half_max = np.where(I_norm >= 1/2)[0]
+
         if len(half_max) >= 2:
             start = half_max[0]
             end = half_max[-1]
@@ -217,4 +224,23 @@ The goal within this function is to do the conversion from intensity to the elec
         else:
             print('Could not calculate time.')
         return fwhm, dt
+
+class vals:
+    def __init__(self):
+        self.helper = obtain_field()
+
+    
+    def GDD(self, intensity, freqs):
+        w = 2*np.pi*freqs
+        spec_phase = self.helper.frog_projection_new(intensity, max_iterations=1000, threshold_RMS=0.05)[4]
+        dphi_dw = np.gradient(spec_phase, w)
+
+        gdd = np.gradient(dphi_dw, w)
+
+        return gdd
+
+class plotting:
+    def smoothing(self, E):
+        return E
+        
         

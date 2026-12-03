@@ -21,8 +21,6 @@ dependencies:
   - pandas
   - matplotlib
   - seaborn
-  - pip: 
-    - StackGP
 
 prefix: ./envs
 

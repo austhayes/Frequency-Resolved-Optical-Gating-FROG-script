@@ -1,53 +1,30 @@
 # CMSE Project Commands
 #
 # Run:
-#     make help
-#
-# after activating your environment.
-
-PACKAGE = FROG.py
+#   make help
 
 # Variables
+PACKAGE = FROG.py
 ENV_NAME = FROG_ENV
 PYTHON_VERSION = 3.11
 
 # Use conda run so commands execute inside the target environment reliably
-CONDA_RUN = conda run -n $(FROG_ENV)
+CONDA_RUN = conda run -n $(ENV_NAME)
 
-.PHONY: help init kernel lab notebook clean
+.PHONY: help init kernel lab notebook clean lint format test type docs check check-full
 
 init:
-	@echo "Creating Conda environment: $(FROG_ENV)..."
-	conda create -n $(FROG_ENV) python=$(PYTHON_VERSION) -y
+	@echo "Creating Conda environment: $(ENV_NAME)..."
+	conda create -n $(ENV_NAME) python=$(PYTHON_VERSION) -y
 	@echo "Installing dependencies and ipykernel..."
 	$(CONDA_RUN) conda install -y ipykernel jupyterlab numpy scipy matplotlib
-    conda env update -n $(FROG_ENV) -f environment.yml
+	conda env update -n $(ENV_NAME) -f environment.yml
 	@$(MAKE) kernel
 	@echo "\nSetup complete! Activate your environment with: conda activate $(ENV_NAME)"
 
-lint:
-	ruff check .
-
-format:
-	ruff format .
-
-test:
-	pytest -v
-
-type:
-	mypy $(FROG.py)
-
-docs:
-	rm -rf docs
-	pdoc -o docs $(FROG.py)
-
-check: lint test
-
-check-full: lint type test
-
 kernel:
 	@echo "Registering Jupyter kernel..."
-	$(CONDA_RUN) python -m ipykernel install --user --name=$(FROG_ENV) --display-name "Python ($(FROG_ENV))"
+	$(CONDA_RUN) python -m ipykernel install --user --name=$(ENV_NAME) --display-name "Python ($(ENV_NAME))"
 
 lab:
 	$(CONDA_RUN) jupyter lab
@@ -55,30 +32,46 @@ lab:
 notebook:
 	$(CONDA_RUN) jupyter notebook
 
-clean:
-	@echo "Removing Jupyter kernel and Conda environment..."
-	-jupyter kernelspec uninstall -f $(FROG_ENV)
-	conda env remove -n $(FROG_ENV) -y
+lint:
+	$(CONDA_RUN) ruff check .
+
+format:
+	$(CONDA_RUN) ruff format .
+
+test:
+	$(CONDA_RUN) pytest -v
+
+type:
+	$(CONDA_RUN) mypy $(PACKAGE)
+
+docs:
 	rm -rf docs
-	rm -rf .pytest_cache
-	rm -rf .mypy_cache
-	rm -rf .ruff_cache
+	$(CONDA_RUN) pdoc -o docs $(PACKAGE)
+
+check: lint test
+
+check-full: lint type test
+
+clean:
+	@echo "Removing Jupyter kernel, Conda environment, and cache files..."
+	-jupyter kernelspec uninstall -f $(ENV_NAME)
+	conda env remove -n $(ENV_NAME) -y
+	rm -rf docs .pytest_cache .mypy_cache .ruff_cache
 	find . -type d -name __pycache__ -exec rm -rf {} +
 
 help:
 	@echo ""
 	@echo "Available commands:"
 	@echo ""
-    @echo "  make init      - Create Conda environment, install packages, and register Jupyter kernel"
-	@echo "  make lab       - Launch JupyterLab"
-	@echo "  make notebook  - Launch Jupyter Notebook"
-	@echo "  make clean     - Remove the Conda environment and Jupyter kernel"
-	@echo "  make init       Create/update environment"
-	@echo "  make lint       Check code with Ruff"
-	@echo "  make format     Format code with Ruff"
-	@echo "  make test       Run tests"
-	@echo "  make type       Run MyPy"
-	@echo "  make docs       Build documentation"
-	@echo "  make check      Run lint and tests"
-	@echo "  make clean      Remove generated files"
+	@echo "  make init        - Create Conda environment, install packages, and register kernel"
+	@echo "  make lab         - Launch JupyterLab"
+	@echo "  make notebook    - Launch Jupyter Notebook"
+	@echo "  make lint        - Check code with Ruff"
+	@echo "  make format      - Format code with Ruff"
+	@echo "  make test        - Run tests with Pytest"
+	@echo "  make type        - Run type checks with MyPy"
+	@echo "  make docs        - Build documentation with pdoc"
+	@echo "  make check       - Run lint and tests"
+	@echo "  make check-full  - Run lint, type checks, and tests"
+	@echo "  make clean       - Remove environment, kernel, and generated files"
 	@echo ""

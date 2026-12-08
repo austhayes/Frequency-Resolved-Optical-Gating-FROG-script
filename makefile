@@ -4,7 +4,7 @@
 #   make help
 
 # Variables
-PACKAGE = FROG.py
+PACKAGE = FROG_NEW.py
 ENV_NAME = FROG_ENV
 PYTHON_VERSION = 3.11
 
